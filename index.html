@@ -548,8 +548,8 @@
   // НАСТРОЙКИ ПОДКЛЮЧЕНИЯ К N8N (вставьте ваши Webhook URL, когда будете готовы)
   // Если оставить пустыми, приложение работает автономно в памяти телефона/Telegram
   // =========================================================================
-  const N8N_GET_URL = "";  // Например: "https://ваш-n8n.ru/webhook/tasks-get"
-  const N8N_SAVE_URL = ""; // Например: "https://ваш-n8n.ru/webhook/tasks-save"
+  const N8N_GET_URL = "https://79-137-199-41.sslip.io/webhook/trekker/tasks";  // Например: "https://n8n.example.com/webhook/trekker/tasks"
+  const N8N_SAVE_URL = "https://79-137-199-41.sslip.io/webhook/trekker/task"; // Например: "https://n8n.example.com/webhook/trekker/task"
 
   const STORAGE_KEY = "pastel_task_tracker_v1";
   let currentFilter = "active_all";
@@ -609,8 +609,14 @@
     if (!N8N_GET_URL) return;
     try {
       setStatusText("Синхронизация с базой бота...");
-      const userId = tgUser ? tgUser.id : "guest";
-      const url = `${N8N_GET_URL}?user_id=${encodeURIComponent(userId)}`;
+      // Используем telegram_id из WebApp initData, если доступен
+      let userId = "guest";
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        userId = String(tg.initDataUnsafe.user.id);
+      } else if (tgUser && tgUser.id) {
+        userId = String(tgUser.id);
+      }
+      const url = `${N8N_GET_URL}?telegram_id=${encodeURIComponent(userId)}`;
       const res = await fetch(url);
       if (res.ok) {
         const data = await res.json();
@@ -638,12 +644,29 @@
 
     try {
       setStatusText("Сохранение в базу бота...");
+
+      // Визуальный индикатор: изменение текста кнопки
+      const btn = document.querySelector('.btn-add');
+      if (btn) {
+        btn.textContent = "Синхронизация...";
+        btn.disabled = true;
+      }
+
+      // Используем telegram_id из WebApp initData, если доступен
+      let telegramId = "guest";
+      if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        telegramId = String(tg.initDataUnsafe.user.id);
+      } else if (tgUser && tgUser.id) {
+        telegramId = String(tgUser.id);
+      }
+
       const payload = {
         action: actionType,
         user: tgUser || { id: "guest", first_name: "Гость" },
         changed_task: changedTask,
         all_tasks: tasks,
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
+        telegram_id: telegramId
       };
 
       const res = await fetch(N8N_SAVE_URL, {
@@ -659,6 +682,13 @@
       }
     } catch (e) {
       setStatusText("Нет связи с сервером (сохранено локально)");
+    } finally {
+      // Восстанавливаем кнопку
+      const btn = document.querySelector('.btn-add');
+      if (btn) {
+        btn.textContent = "+ Добавить";
+        btn.disabled = false;
+      }
     }
   }
 
